@@ -3,72 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TransferTrace · Payment review</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/review.js" defer></script>
+  <meta name="description" content="Explore a payment exception review using synthetic cases, dated policy evidence and analyst decisions.">
+  <meta name="theme-color" content="#12233e">
+  <title>TransferTrace · Payment operations</title>
+  <link rel="stylesheet" href="{{ asset_root }}/style.css">
+  <script src="{{ asset_root }}/review.js" defer></script>
 </head>
-<body>
-  <header class="top">
-    <a class="brand" href="/"><span class="mark" aria-hidden="true">T</span>TransferTrace</a>
-    <div class="top-right"><span class="mode">{{ "Vertex AI" if mode == "vertex" else "Offline demo" }}</span><a href="/docs">API docs</a></div>
-  </header>
-  <main>
-    <div class="intro">
-      <h1>Payment exception review</h1>
-      <p>Prepare a source-backed brief and record an analyst decision using synthetic cases.</p>
-    </div>
-    <div class="layout">
-      <section class="panel intake" aria-labelledby="intake-title">
-        <h2 id="intake-title">Case intake</h2>
-        <div class="fields">
-          <label for="example">Load an example</label>
-          <select id="example"><option value="pending">Delayed transfer</option><option value="conflict">Conflicting procedures</option><option value="missing">Incomplete intake</option></select>
-        </div>
-        <form id="case-form">
-          <div class="fields">
-            <label for="description">Case description</label>
-            <textarea id="description" rows="3" maxlength="400" required></textarea>
+<body data-mode="{{ mode }}">
+  <a class="skip" href="#main">Skip to workspace</a>
+  <div class="shell">
+    <aside class="rail" aria-label="Workspace navigation">
+      <a class="brand" href="#main"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>TransferTrace</span></a>
+      <nav class="rail-nav">
+        <a class="nav-current" href="#main" aria-current="page"><span class="nav-icon grid-icon" aria-hidden="true"></span>Review desk</a>
+        <a href="#review-title" id="evidence-link"><span class="nav-icon stack-icon" aria-hidden="true"></span>Evidence &amp; decisions</a>
+      </nav>
+      <div class="rail-recent">
+        <div class="rail-label">Recent cases</div>
+        <div id="recent"><p class="rail-empty">Your cases will appear here.</p></div>
+      </div>
+      <div class="rail-bottom">
+        <a href="{{ docs_url }}"><span class="nav-icon file-icon" aria-hidden="true"></span>{{ docs_label }}</a>
+        <div class="rail-mode"><span class="status-dot"></span>{{ mode_label }}</div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <header class="top">
+        <div class="breadcrumb"><span>Payment operations</span><span class="divider" aria-hidden="true">/</span><strong>Review desk</strong></div>
+        <a class="top-link" href="https://github.com/Mukesh-Cse/TransferTrace" rel="noopener">View source</a>
+      </header>
+
+      <div class="workspace">
+        <section class="page-head" aria-labelledby="page-title">
+          <div class="heading-copy">
+            <h1 id="page-title">Payment exception<br class="desktop-break"> review</h1>
+            <p>Inspect payment signals, verify the applicable procedure and record a decision.</p>
           </div>
-          <div class="pair">
-            <div class="fields"><label for="as_of">Payment date</label><input id="as_of" type="date" required></div>
-            <div class="fields"><label for="channel">Channel</label><select id="channel"><option value="standard">Standard</option><option value="instant">Instant</option></select></div>
-            <div class="fields"><label for="status">Posting status</label><select id="status"><option value="pending">Pending</option><option value="posted">Posted</option><option value="rejected">Rejected</option><option value="unknown">Unknown</option></select></div>
-            <div class="fields"><label for="age_hours">Elapsed hours</label><input id="age_hours" type="number" min="0" required></div>
-            <div class="fields"><label for="retry_count">Retries</label><input id="retry_count" type="number" min="0" required></div>
+          <div class="flow-guide" aria-label="Review process">
+            <div class="flow-step"><span class="flow-icon step-intake" aria-hidden="true"></span><span>Case intake</span></div>
+            <div class="flow-step"><span class="flow-icon step-policy" aria-hidden="true"></span><span>Policy check</span></div>
+            <div class="flow-step"><span class="flow-icon step-review" aria-hidden="true"></span><span>Analyst review</span></div>
           </div>
-          <fieldset>
-            <legend>Reported signals</legend>
-            <label><input id="repeated_posting" type="checkbox"> Repeated posting</label>
-            <label><input id="customer_denies" type="checkbox"> Customer disputes transfer</label>
-            <label><input id="rejection_record" type="checkbox"> Rejection record available</label>
-          </fieldset>
-          <button type="submit" class="primary">Prepare review brief</button>
-        </form>
-        <div class="fields saved">
-          <label for="saved">Open saved case</label>
-          <select id="saved"><option value="">Select a case</option></select>
-        </div>
-      </section>
-      <section class="panel review" aria-labelledby="review-title">
-        <div class="section-header"><h2 id="review-title">Analyst brief</h2><span id="phase" class="phase" hidden></span></div>
-        <p id="notification" class="notification" role="status" hidden></p>
-        <div id="empty" class="empty"><p>Prepare a brief to see the suggested queue, procedure, and supporting evidence.</p></div>
-        <div id="result" hidden>
-          <dl id="overview" class="overview"></dl>
-          <section class="evidence"><h3>Policy evidence</h3><div id="sources"></div></section>
-          <p id="model-note" class="model-note" hidden></p>
-          <form id="review-form">
-            <div class="fields"><label for="note">Reviewer note</label><textarea id="note" rows="2" maxlength="400" required placeholder="Record the evidence you checked or the follow-up needed."></textarea></div>
-            <div class="actions">
-              <button type="submit" class="primary" value="approve">Approve brief</button>
-              <button type="submit" value="revise">Request revision</button>
-              <button type="submit" value="defer">Defer case</button>
+        </section>
+
+        <section class="examples" aria-labelledby="scenario-title">
+          <div class="section-top"><h2 id="scenario-title">Start with a scenario</h2><span>Synthetic cases</span></div>
+          <div class="scenario-grid" role="group" aria-label="Synthetic scenarios">
+            <button type="button" class="scenario selected" data-example="pending" aria-pressed="true">
+              <span class="scenario-icon delay" aria-hidden="true"></span><span><strong>Delayed transfer</strong><small>Trace a pending settlement</small></span><span class="indicator" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="scenario" data-example="conflict" aria-pressed="false">
+              <span class="scenario-icon conflict" aria-hidden="true"></span><span><strong>Conflicting procedures</strong><small>Compare two active instructions</small></span><span class="indicator" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="scenario" data-example="missing" aria-pressed="false">
+              <span class="scenario-icon missing" aria-hidden="true"></span><span><strong>Incomplete intake</strong><small>Hold a case with missing facts</small></span><span class="indicator" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
+
+        <div class="work-grid">
+          <section class="panel intake" aria-labelledby="intake-title">
+            <div class="panel-head"><div class="panel-icon step-intake" aria-hidden="true"></div><div><h2 id="intake-title">Case intake</h2><p>Payment details</p></div></div>
+            <form id="case-form">
+              <div class="fields description"><label for="description">Case description</label><textarea id="description" rows="3" maxlength="400" required></textarea></div>
+              <div class="pair">
+                <div class="fields"><label for="as_of">Payment date</label><input id="as_of" type="date" required></div>
+                <div class="fields"><label for="channel">Channel</label><select id="channel"><option value="standard">Standard</option><option value="instant">Instant</option></select></div>
+                <div class="fields"><label for="status">Posting status</label><select id="status"><option value="pending">Pending</option><option value="posted">Posted</option><option value="rejected">Rejected</option><option value="unknown">Unknown</option></select></div>
+                <div class="fields"><label for="age_hours">Elapsed hours</label><input id="age_hours" type="number" min="0" required></div>
+                <div class="fields"><label for="retry_count">Retries</label><input id="retry_count" type="number" min="0" required></div>
+              </div>
+              <details id="signals" class="signals">
+                <summary>Reported signals <span id="signal-count">0</span></summary>
+                <fieldset><legend class="sr">Reported signals</legend>
+                  <label><input id="repeated_posting" type="checkbox"> Repeated posting</label>
+                  <label><input id="customer_denies" type="checkbox"> Customer disputes transfer</label>
+                  <label><input id="rejection_record" type="checkbox"> Rejection record available</label>
+                </fieldset>
+              </details>
+              <button type="submit" class="primary prepare">Prepare review brief</button>
+            </form>
+            <div class="fields saved"><label for="saved">Open saved case</label><select id="saved"><option value="">Select a case</option></select></div>
+          </section>
+
+          <section class="panel review" aria-labelledby="review-title">
+            <div class="panel-head review-head">
+              <div class="panel-icon step-review" aria-hidden="true"></div><div><h2 id="review-title" tabindex="-1">Analyst brief</h2><p>Evidence and reviewer decisions</p></div><span id="phase" class="badge" hidden></span>
             </div>
-          </form>
-          <section id="audit" hidden><h3>Decision history</h3><ol id="history"></ol></section>
+            <p id="notification" class="notification" role="status" hidden></p>
+            <div id="empty" class="empty">
+              <span class="empty-icon step-policy" aria-hidden="true"></span>
+              <h3>No brief prepared</h3>
+              <p>Choose a scenario and prepare a brief to see its suggested queue and dated policy evidence.</p>
+            </div>
+            <div id="result" hidden>
+              <dl class="overview" id="overview"></dl>
+              <div class="view-switch" role="group" aria-label="Brief view">
+                <button type="button" data-view="evidence" aria-pressed="true">Evidence <span id="evidence-count"></span></button>
+                <button type="button" data-view="history" aria-pressed="false">Decision history <span id="history-count"></span></button>
+              </div>
+              <section id="evidence" class="detail-body" aria-label="Policy evidence"><div id="sources"></div><p id="model-note" class="model-note" hidden></p></section>
+              <section id="history" class="detail-body" aria-label="Decision history" hidden><ol id="decisions"></ol></section>
+              <form id="review-form">
+                <div class="fields"><label for="note">Reviewer note</label><textarea id="note" rows="2" maxlength="400" required placeholder="Record the evidence you checked or the follow-up needed."></textarea></div>
+                <div class="actions">
+                  <button type="submit" class="primary" value="approve">Approve brief</button>
+                  <button type="submit" value="revise">Request revision</button>
+                  <button type="submit" value="defer">Defer case</button>
+                </div>
+              </form>
+            </div>
+          </section>
         </div>
-      </section>
-    </div>
-  </main>
+
+        <footer>{{ footer_note }}</footer>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

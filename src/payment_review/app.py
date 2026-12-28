@@ -154,7 +154,18 @@ def make_app(settings: Settings | None = None, provider: Provider | None = None)
 
     @protected.get("/")
     def workspace(request: Request):
-        return templates.TemplateResponse(request, "index.html", {"mode": settings.mode})
+        return templates.TemplateResponse(
+            request,
+            "index.html",
+            {
+                "asset_root": "/static",
+                "mode": settings.mode,
+                "mode_label": "Vertex AI" if settings.mode == "vertex" else "Offline workspace",
+                "docs_url": "/docs",
+                "docs_label": "API documentation",
+                "footer_note": "Synthetic workflow for demonstration. No live payment actions.",
+            },
+        )
 
     @protected.get("/metrics", include_in_schema=False)
     def prometheus() -> Response:

@@ -7,7 +7,7 @@
 3. **1:20–2:10 — Conflict and recovery.** Open the conflicting-procedures example and point out why approval is unavailable. Restart the application and reopen the saved case, then defer it with a reason.
 4. **2:10–3:00 — Evidence.** Open the benchmark. Explain the flat workflow’s lower latency, the identical escalation result once both implementations share guards, and the checkpoint and reviewer guarantees tested in CI.
 
-[Desktop reviewer screenshot](screenshots/reviewer.png) · [Mobile conflict screenshot](screenshots/conflict-mobile.png) · [Benchmark](../eval/offline-results.json)
+[Public interactive replay](https://transfertrace.soaringcypress1024.chatgpt.site) · [Benchmark](../eval/offline-results.json)
 
 ## Nordea alignment
 

@@ -2,11 +2,15 @@
 
 **Review a payment exception with the procedure that applied on the payment date.** TransferTrace suggests a review queue, retrieves versioned policy evidence and drafts a brief for an analyst. A reviewer can approve the brief, request a revision or defer the case. Each decision is tied to a case revision and recorded in its history.
 
-[Get started](#run-the-demo) · [Evaluation](#measured-results) · [Architecture](docs/architecture.md) · [Cloud staging](docs/operations.md) · [Portfolio walkthrough](docs/portfolio.md)
-
-![TransferTrace showing an approved delayed-transfer brief, its policy evidence and decision history](docs/screenshots/reviewer.png)
+[Public demo](https://transfertrace.soaringcypress1024.chatgpt.site) · [Get started](#run-the-demo) · [Evaluation](#measured-results) · [Architecture](docs/architecture.md) · [Cloud staging](docs/operations.md) · [Portfolio walkthrough](docs/portfolio.md)
 
 The demo uses synthetic payment cases and fictional procedures. It has no connection to live payment systems. Approval records an analyst’s review of a brief.
+
+## Public demo
+
+[Open TransferTrace](https://transfertrace.soaringcypress1024.chatgpt.site). Choose a synthetic scenario, inspect the dated policy evidence and practice approving, revising or deferring the brief. The public site replays three snapshots exported from the offline Python service. Practice decisions live in browser storage. The full app below accepts custom synthetic intake and persists LangGraph review checkpoints on its server.
+
+Build the same static export with `uv run python scripts/export_demo.py --out dist`. The output can be served by any static host and needs no credentials.
 
 ## Run the demo
 
