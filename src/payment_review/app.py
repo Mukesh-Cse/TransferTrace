@@ -1,8 +1,10 @@
 import json
 import logging
+import re
 from contextlib import ExitStack, asynccontextmanager
+from hashlib import sha256
 from pathlib import Path
-from secrets import compare_digest
+from secrets import compare_digest, token_urlsafe
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
@@ -21,11 +23,13 @@ from payment_review.models import CaseInput, ReviewInput
 from payment_review.provider import OfflineProvider, Provider, VertexProvider
 from payment_review.retrieval import PolicyIndex, corpus
 from payment_review.routing import EXAMPLES, Router
-from payment_review.storage import Cases, lock_schema
+from payment_review.storage import WORKSPACE, Cases, lock_schema
 from payment_review.telemetry import Telemetry
 from payment_review.workflow import ReviewService, WorkflowError, build_graph
 
 LIMIT_BYTES = 16_384
+VISITOR_COOKIE = "__Host-transfertrace"
+VISITOR = re.compile(r"[A-Za-z0-9_-]{43}")
 ROOT = Path(__file__).parent
 security = HTTPBasic(auto_error=False)
 log = logging.getLogger("uvicorn.error")
@@ -104,7 +108,18 @@ def make_app(settings: Settings | None = None, provider: Provider | None = None)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
+        cookie = None
+        request.state.owner = WORKSPACE
+        if settings.public_demo and (
+            request.url.path == "/" or request.url.path.startswith("/api/cases")
+        ):
+            token = request.cookies.get(VISITOR_COOKIE, "")
+            if not VISITOR.fullmatch(token):
+                token = cookie = token_urlsafe(32)
+            request.state.owner = sha256(token.encode()).hexdigest()
         response = await call_next(request)
+        if cookie:
+            response.set_cookie(VISITOR_COOKIE, cookie, secure=True, httponly=True, samesite="lax")
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -160,15 +175,28 @@ def make_app(settings: Settings | None = None, provider: Provider | None = None)
             {
                 "asset_root": "/static",
                 "mode": settings.mode,
-                "mode_label": "Vertex AI" if settings.mode == "vertex" else "Offline workspace",
+                "mode_label": (
+                    "Public sandbox"
+                    if settings.public_demo
+                    else "Vertex AI"
+                    if settings.mode == "vertex"
+                    else "Offline workspace"
+                ),
                 "docs_url": "/docs",
                 "docs_label": "API documentation",
-                "footer_note": "Synthetic workflow for demonstration. No live payment actions.",
+                "footer_note": (
+                    "Use synthetic data only. Reviews are scoped to this browser and may reset "
+                    "when the host restarts."
+                    if settings.public_demo
+                    else "Synthetic workflow for demonstration. No live payment actions."
+                ),
             },
         )
 
     @protected.get("/metrics", include_in_schema=False)
     def prometheus() -> Response:
+        if settings.public_demo:
+            raise HTTPException(404, "not_found")
         return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
 
     @protected.get("/api/examples")
@@ -182,21 +210,21 @@ def make_app(settings: Settings | None = None, provider: Provider | None = None)
     @protected.get("/api/cases")
     def cases(request: Request) -> dict:
         service: ReviewService = request.app.state.service
-        return {"ids": service.cases.ids()}
+        return {"ids": service.cases.ids(request.state.owner)}
 
     @protected.put("/api/cases/{case_id}")
     def create(case_id: UUID, case: CaseInput, request: Request) -> dict:
-        return request.app.state.service.create(case_id, case)
+        return request.app.state.service.create(case_id, case, request.state.owner)
 
     @protected.get("/api/cases/{case_id}")
     def case(case_id: UUID, request: Request) -> dict:
-        return request.app.state.service.get(case_id)
+        return request.app.state.service.get(case_id, request.state.owner)
 
     @protected.post("/api/cases/{case_id}/review")
     def review(
         case_id: UUID, value: ReviewInput, request: Request, actor: str = Depends(authenticate)
     ) -> dict:
-        result = request.app.state.service.review(case_id, value, actor)
+        result = request.app.state.service.review(case_id, value, actor, request.state.owner)
         log.info(json.dumps({"event": "review_saved", "phase": result["phase"]}))
         return result
 

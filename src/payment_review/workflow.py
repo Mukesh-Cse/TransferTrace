@@ -10,7 +10,7 @@ from payment_review.models import CaseInput, ReviewInput
 from payment_review.provider import DependencyFailure, Provider
 from payment_review.retrieval import PolicyIndex
 from payment_review.routing import Router
-from payment_review.storage import Cases
+from payment_review.storage import WORKSPACE, Cases
 from payment_review.telemetry import Telemetry, log
 
 
@@ -155,10 +155,12 @@ class ReviewService:
             "revision": values["revision"],
         }
 
-    def create(self, case_id: UUID, case: CaseInput) -> dict:
+    def create(self, case_id: UUID, case: CaseInput, owner: str = WORKSPACE) -> dict:
         payload = case.model_dump(mode="json")
-        self.cases.ensure(case_id, payload)
-        with self.cases.lock(case_id) as stored:
+        self.cases.ensure(case_id, payload, owner)
+        with self.cases.lock(case_id, owner) as stored:
+            if stored is None:
+                raise WorkflowError(404, "case_not_found")
             if stored != payload:
                 raise WorkflowError(409, "case_id_reused_with_different_input")
             config = self.config(case_id)
@@ -168,14 +170,18 @@ class ReviewService:
                 snapshot = self.graph.get_state(config)
             return self._view(case_id, snapshot)
 
-    def get(self, case_id: UUID) -> dict:
+    def get(self, case_id: UUID, owner: str = WORKSPACE) -> dict:
+        if not self.cases.owns(case_id, owner):
+            raise WorkflowError(404, "case_not_found")
         snapshot = self.graph.get_state(self.config(case_id))
         if not snapshot.values:
             raise WorkflowError(404, "case_not_found")
         return self._view(case_id, snapshot)
 
-    def review(self, case_id: UUID, review: ReviewInput, actor: str) -> dict:
-        with self.cases.lock(case_id) as stored:
+    def review(
+        self, case_id: UUID, review: ReviewInput, actor: str, owner: str = WORKSPACE
+    ) -> dict:
+        with self.cases.lock(case_id, owner) as stored:
             if stored is None:
                 raise WorkflowError(404, "case_not_found")
             config = self.config(case_id)

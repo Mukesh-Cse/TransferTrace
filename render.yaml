@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: transfertrace-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /health/ready
+    envVars:
+      - key: PAYMENT_MODEL_MODE
+        value: offline
+      - key: PAYMENT_PUBLIC_DEMO
+        value: "true"

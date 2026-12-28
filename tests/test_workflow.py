@@ -133,3 +133,26 @@ def test_postgres_checkpoint_store(tmp_path):
         assert submit(client, "conflict")["brief"]["reason"] == "conflicting_policy"
     with TestClient(make_app(settings)) as client:
         assert decide(client, value).json()["phase"] == "approve"
+
+
+def test_public_demo_isolates_browser_sessions(tmp_path):
+    settings = Settings(data_dir=tmp_path, public_demo=True)
+    with TestClient(make_app(settings), base_url="https://testserver") as client:
+        response = client.get("/")
+        cookie = response.headers["set-cookie"]
+        assert "__Host-transfertrace=" in cookie
+        assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
+        case = submit(client)
+        owner_cookies = dict(client.cookies)
+        assert client.get("/api/cases").json() == {"ids": [case["id"]]}
+        client.cookies.clear()
+        assert client.get("/api/cases").json() == {"ids": []}
+        path = f"/api/cases/{case['id']}"
+        assert client.get(path).status_code == 404
+        assert client.put(path, json=EXAMPLES["pending"]).status_code == 404
+        assert decide(client, case).status_code == 404
+        assert client.get("/metrics").status_code == 404
+        client.cookies.clear()
+        client.cookies.update(owner_cookies)
+        assert client.get(path).status_code == 200
+        assert decide(client, case).json()["phase"] == "approve"

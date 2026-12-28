@@ -67,4 +67,10 @@ Set `TEST_DATABASE_URL` to a disposable PostgreSQL database that permits the pgv
 | `deploy/` and `.github/workflows/` | Immutable image staging, CI and an authenticated deployment smoke check |
 | `docs/` | Design decisions, evaluation scope, screenshots, walkthrough and operations |
 
+## Run the full app on Render
+
+[Deploy the Render Blueprint](https://render.com/deploy?repo=https://github.com/Mukesh-Cse/TransferTrace). It uses the free Docker web service and the offline provider. To create the service manually, select `main`, the Docker runtime and the Free instance plan, then set `PAYMENT_MODEL_MODE=offline` and `PAYMENT_PUBLIC_DEMO=true`. The readiness path is `/health/ready`.
+
+The public backend uses an HTTPS-only browser session to isolate reviews. Use synthetic cases only. Render’s free service can sleep on inactivity, and its ephemeral SQLite files can reset on restart or deployment. The [public replay](https://transfertrace.soaringcypress1024.chatgpt.site) remains available as a browser-local demo.
+
 Cloud deployment requires a configured GCP project and scoped identities. The included staging workflow targets private Cloud Run with Cloud SQL, Secret Manager and Cloud Storage. See [deployment and rollback](docs/operations.md).
