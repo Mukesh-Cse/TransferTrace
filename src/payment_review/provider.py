@@ -3,6 +3,7 @@ import re
 from collections.abc import Sequence
 from typing import Protocol
 
+from httpx import HTTPError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sklearn.feature_extraction.text import HashingVectorizer
 
@@ -105,7 +106,7 @@ class VertexProvider:
                 length = np.linalg.norm(vector)
                 vectors.append((vector / length if length else vector).tolist())
             return vectors
-        except (self.api_error, OSError) as exc:
+        except (self.api_error, HTTPError, OSError) as exc:
             raise DependencyFailure("embedding unavailable") from exc
 
     def draft(self, facts: dict, evidence: list[dict]) -> tuple[Draft, dict[str, int]]:
@@ -133,5 +134,5 @@ class VertexProvider:
                 "input": (usage.prompt_token_count or 0) if usage else 0,
                 "output": (usage.candidates_token_count or 0) if usage else 0,
             }
-        except (self.api_error, OSError, ValidationError) as exc:
+        except (self.api_error, HTTPError, OSError, ValidationError) as exc:
             raise DependencyFailure("draft unavailable") from exc

@@ -142,6 +142,7 @@ class PolicyIndex:
         if queue:
             where += " AND queue = :queue"
             params["queue"] = queue
+        params["terms"] = " | ".join(sorted(set(words(query))))
         with self.engine.connect() as conn:
             rows = (
                 conn.execute(
@@ -155,14 +156,14 @@ class PolicyIndex:
             policies = {row["id"]: Policy.model_validate_json(row["payload"]) for row in rows}
             if method == "dense":
                 lexical = []
-            elif self.postgres:
+            elif self.postgres and params["terms"]:
                 lexical = list(
                     conn.execute(
                         text(f"""
                     SELECT id FROM policies WHERE {where}
-                    AND to_tsvector('english', document) @@ plainto_tsquery('english', :query)
+                    AND to_tsvector('english', document) @@ to_tsquery('english', :terms)
                     ORDER BY ts_rank(to_tsvector('english', document),
-                                     plainto_tsquery('english', :query)) DESC, id
+                                     to_tsquery('english', :terms)) DESC, id
                 """),
                         params,
                     ).scalars()

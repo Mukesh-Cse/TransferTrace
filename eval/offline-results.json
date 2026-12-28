@@ -1,0 +1,323 @@
+{
+  "scope": "Synthetic holdout and deterministic offline provider, sequential local process.",
+  "hosted_latency_measured": false,
+  "provider_calls": 0,
+  "provider_cost_usd": 0,
+  "basis": [
+    "The classifier's fixed seed and input families differ from the holdout.",
+    "Review labels are expected fixture policy IDs or escalation reasons.",
+    "The guarded flat baseline shares policy checks with the graph.",
+    "Graph timing includes SQLite intake and checkpoint writes and stops at human review.",
+    "Offline exact citations are fixture checks. Generated claim support is unmeasured."
+  ],
+  "routing": {
+    "cases": 160,
+    "rules": {
+      "macro_f1": 0.8024,
+      "coverage": 0.725,
+      "correct": 111,
+      "per_queue": {
+        "duplicate": {
+          "precision": 0.9583,
+          "recall": 0.575
+        },
+        "delayed": {
+          "precision": 1.0,
+          "recall": 0.725
+        },
+        "failed": {
+          "precision": 0.8857,
+          "recall": 0.775
+        },
+        "disputed": {
+          "precision": 1.0,
+          "recall": 0.7
+        }
+      },
+      "confusion_matrix": [
+        [
+          23,
+          0,
+          0,
+          0,
+          17
+        ],
+        [
+          0,
+          29,
+          3,
+          0,
+          8
+        ],
+        [
+          1,
+          0,
+          31,
+          0,
+          8
+        ],
+        [
+          0,
+          0,
+          1,
+          28,
+          11
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "confusion_labels": [
+        "duplicate",
+        "delayed",
+        "failed",
+        "disputed",
+        "manual_triage"
+      ]
+    },
+    "logistic": {
+      "macro_f1": 0.9074,
+      "coverage": 1.0,
+      "correct": 145,
+      "per_queue": {
+        "duplicate": {
+          "precision": 0.9459,
+          "recall": 0.875
+        },
+        "delayed": {
+          "precision": 0.9474,
+          "recall": 0.9
+        },
+        "failed": {
+          "precision": 0.9722,
+          "recall": 0.875
+        },
+        "disputed": {
+          "precision": 0.7959,
+          "recall": 0.975
+        }
+      },
+      "confusion_matrix": [
+        [
+          35,
+          0,
+          1,
+          4,
+          0
+        ],
+        [
+          0,
+          36,
+          0,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          35,
+          2,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          39,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "confusion_labels": [
+        "duplicate",
+        "delayed",
+        "failed",
+        "disputed",
+        "manual_triage"
+      ]
+    }
+  },
+  "retrieval": {
+    "cases": 36,
+    "metrics": {
+      "lexical": {
+        "recall_at_3": 0.6667,
+        "mrr_at_3": 0.4861
+      },
+      "dense": {
+        "recall_at_3": 0.75,
+        "mrr_at_3": 0.6389
+      },
+      "hybrid": {
+        "recall_at_3": 0.75,
+        "mrr_at_3": 0.5694
+      }
+    }
+  },
+  "workflow_cases": 60,
+  "workflow": {
+    "single_pass": {
+      "evidence_selection_correct": 36,
+      "evidence_selection_expected": 36,
+      "escalations_detected": 7,
+      "reason_correct": 7,
+      "escalations_expected": 24,
+      "false_escalations": 0,
+      "p50_ms": 0.76,
+      "p95_ms": 1.18,
+      "failures": [
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "conflict",
+          "expected_citation": null,
+          "expected_escalation": "conflicting_policy",
+          "actual_citation": "disp-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        },
+        {
+          "group": "ambiguous",
+          "expected_citation": null,
+          "expected_escalation": "uncertain_queue",
+          "actual_citation": "dup-2026",
+          "actual_escalation": null
+        }
+      ]
+    },
+    "guarded_flat": {
+      "evidence_selection_correct": 36,
+      "evidence_selection_expected": 36,
+      "escalations_detected": 24,
+      "reason_correct": 24,
+      "escalations_expected": 24,
+      "false_escalations": 0,
+      "p50_ms": 0.79,
+      "p95_ms": 1.13,
+      "failures": []
+    },
+    "langgraph": {
+      "evidence_selection_correct": 36,
+      "evidence_selection_expected": 36,
+      "escalations_detected": 24,
+      "reason_correct": 24,
+      "escalations_expected": 24,
+      "false_escalations": 0,
+      "p50_ms": 30.48,
+      "p95_ms": 56.92,
+      "failures": []
+    }
+  }
+}

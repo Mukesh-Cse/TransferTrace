@@ -1,0 +1,32 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: transfertrace
+      POSTGRES_USER: transfertrace
+      POSTGRES_PASSWORD: transfertrace-local
+    volumes:
+      - reviews:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transfertrace -d transfertrace"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://transfertrace:transfertrace-local@db:5432/transfertrace
+      PAYMENT_MODEL_MODE: offline
+      PAYMENT_REVIEW_PASSWORD: ${PAYMENT_REVIEW_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${TRANSFERTRACE_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+volumes:
+  reviews:

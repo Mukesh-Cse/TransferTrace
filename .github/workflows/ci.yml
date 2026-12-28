@@ -5,6 +5,20 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: transfertrace
+          POSTGRES_USER: transfertrace
+          POSTGRES_PASSWORD: transfertrace-test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U transfertrace -d transfertrace"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://transfertrace:transfertrace-test@localhost:${{ job.services.postgres.ports[5432] }}/transfertrace
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -14,3 +28,18 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - run: uv run python -m payment_review.evaluate --out /tmp/transfertrace-evaluation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-evaluation
+          path: /tmp/transfertrace-evaluation.json
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 150
+      - run: curl --fail --retry 5 http://127.0.0.1:8080/health/ready
+      - if: always()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down -v

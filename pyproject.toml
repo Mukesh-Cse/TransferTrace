@@ -13,12 +13,13 @@ dependencies = [
   "langgraph-checkpoint-postgres>=3,<4",
   "scikit-learn>=1.7,<2",
   "google-genai>=1.50,<2",
+  "httpx>=0.28,<1",
   "jinja2>=3.1,<4",
   "prometheus-client>=0.22,<1",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.4,<10", "httpx>=0.28,<1", "ruff>=0.14,<1"]
+dev = ["pytest>=8.4,<10", "ruff>=0.14,<1"]
 
 [build-system]
 requires = ["hatchling"]
@@ -36,8 +37,3 @@ select = ["E4", "E7", "E9", "F", "I", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-
-[tool.hatch.build.targets.wheel.force-include]
-"src/payment_review/data" = "payment_review/data"
-"src/payment_review/templates" = "payment_review/templates"
-"src/payment_review/static" = "payment_review/static"

@@ -97,7 +97,7 @@ def make_app(settings: Settings | None = None, provider: Provider | None = None)
             app.state.database = cases
             yield
 
-    app = FastAPI(title="TransferTrace", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="TransferTrace", version="0.1.0", lifespan=lifespan, redoc_url=None)
     app.add_middleware(RequestLimits)
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
@@ -112,6 +112,13 @@ def make_app(settings: Settings | None = None, provider: Provider | None = None)
             "default-src 'self'; script-src 'self'; style-src 'self'; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
+        if request.url.path == "/docs":
+            # FastAPI's Swagger UI uses a fixed CDN and an inline configuration block.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+            )
         return response
 
     def authenticate(credentials: HTTPBasicCredentials | None = Depends(security)) -> str:

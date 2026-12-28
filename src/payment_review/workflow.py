@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import TypedDict
 from uuid import UUID
 
@@ -10,7 +11,7 @@ from payment_review.provider import DependencyFailure, Provider
 from payment_review.retrieval import PolicyIndex
 from payment_review.routing import Router
 from payment_review.storage import Cases
-from payment_review.telemetry import Telemetry
+from payment_review.telemetry import Telemetry, log
 
 
 class State(TypedDict, total=False):
@@ -66,7 +67,9 @@ def build_graph(
                 provider,
                 note,
             )
-            metrics.briefs.labels(brief["reason"] or "ready_for_review").inc()
+            outcome = brief["reason"] or "ready_for_review"
+            metrics.briefs.labels(outcome).inc()
+            log.info("event=brief_result outcome=%s", outcome)
             for kind, count in brief["tokens"].items():
                 metrics.tokens.labels(kind).inc(count)
             return {"brief": brief, "revision": state.get("revision", 0) + 1}
@@ -183,7 +186,7 @@ class ReviewService:
             payload = review.model_dump() | {"actor": actor}
             for previous in values.get("history", []):
                 if previous["operation_id"] == review.operation_id:
-                    if previous != payload:
+                    if {key: previous[key] for key in payload} != payload:
                         raise WorkflowError(409, "operation_id_reused_with_different_input")
                     return self._view(case_id, snapshot)
             if not snapshot.interrupts or values["revision"] != review.expected_revision:
@@ -192,5 +195,6 @@ class ReviewService:
                 raise WorkflowError(409, "brief_requires_revision_or_deferral")
             if review.decision == "revise" and values["revision"] > LIMIT:
                 raise WorkflowError(409, "revision_limit_reached")
-            self._invoke(Command(resume=payload), config)
+            event = payload | {"recorded_at": datetime.now(UTC).isoformat()}
+            self._invoke(Command(resume=event), config)
             return self._view(case_id, self.graph.get_state(config))
