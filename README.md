@@ -1,76 +1,109 @@
-# TransferTrace
+# TransferTrace · Which rule applied when the payment happened?
 
-**Review a payment exception with the procedure that applied on the payment date.** TransferTrace suggests a review queue, retrieves versioned policy evidence and drafts a brief for an analyst. A reviewer can approve the brief, request a revision or defer the case. Each decision is tied to a case revision and recorded in its history.
+**Turn a payment exception into a dated, cited review brief. When the evidence conflicts, stop the approval and show the analyst why.**
 
-[Public demo](https://transfertrace.soaringcypress1024.chatgpt.site) · [Get started](#run-the-demo) · [Evaluation](#measured-results) · [Architecture](docs/architecture.md) · [Cloud staging](docs/operations.md) · [Portfolio walkthrough](docs/portfolio.md)
+A customer disputes a transfer. Two procedures were active on the payment date, and they send the case to different teams. A search result can find either instruction. TransferTrace shows both, withholds a recommendation, and gives the analyst a place to record the next step.
 
-The demo uses synthetic payment cases and fictional procedures. It has no connection to live payment systems. Approval records an analyst’s review of a brief.
+**[Try the live app](https://transfertrace-demo.onrender.com)** · [Instant replay](https://transfertrace.soaringcypress1024.chatgpt.site) · [Results](#what-the-tests-show) · [Run locally](#run-it-yourself)
 
-## Public demo
+**24 of 24 escalation cases caught** with explicit policy checks, up from **7 of 24** with single-pass retrieval on the same synthetic benchmark. The live Render app runs the full FastAPI and LangGraph workflow in offline mode with fictional procedures and synthetic cases. [Benchmark data](eval/offline-results.json)
 
-[Open TransferTrace](https://transfertrace.soaringcypress1024.chatgpt.site). Choose a synthetic scenario, inspect the dated policy evidence and practice approving, revising or deferring the brief. The public site replays three snapshots exported from the offline Python service. Practice decisions live in browser storage. The full app below accepts custom synthetic intake and persists LangGraph review checkpoints on its server.
+![TransferTrace displaying two conflicting procedures, a manual-review recommendation and a disabled Approve brief action](docs/screenshots/conflicting-procedures.png)
 
-Build the same static export with `uv run python scripts/export_demo.py --out dist`. The output can be served by any static host and needs no credentials.
+## A plausible rule can still be wrong
 
-## Run the demo
+Payment-operations analysts handle delayed, duplicate, rejected and disputed transfers. For each exception, they have to establish what happened, find the procedure in force on that date, and leave a decision someone else can reconstruct. A keyword search can return a superseded procedure. A ranked AI answer can quote a real passage and still overlook a conflicting one. Either can send a case to the wrong queue, create a second handoff, or leave the next analyst guessing why the recommendation was made.
 
-**With Docker Compose** (PostgreSQL and pgvector):
+**Our insight is to separate finding evidence, deciding whether it supports a recommendation, and recording the human decision.** Ranking helps an analyst inspect relevant text. Eligibility checks decide which procedures count. The analyst owns the disposition. The application cannot move funds or change a payment.
+
+## Try the decision, then try the conflict
+
+| Try this in the [live reviewer workspace](https://transfertrace-demo.onrender.com) | What you can see | Why it matters |
+|---|---|---|
+| **Delayed transfer → Prepare review brief** | The brief suggests payment tracing and cites `delay-2026`. The current procedure calls for a dispatch timestamp and settlement status. | The analyst sees which evidence to collect and which dated procedure supports the suggestion. |
+| **Conflicting procedures → Prepare review brief** | The usual disputes desk and a temporary special desk both apply to the May case. Both passages are visible, and **Approve brief** is disabled. | A lower-ranked conflicting instruction still blocks approval. The service will also reject approval at the API. |
+| **Incomplete intake → Prepare review brief** | The brief shows manual triage when the intake cannot establish a queue. | A case can remain unresolved with an explicit reason. |
+| **Add a reviewer note, decide, then reopen the case** | Approve a ready brief, request a revision, or defer. The case retains its revision and the decision history. | The next reviewer can see what was decided. An identical API retry returns the saved result, and stale decisions are rejected. |
+
+The [instant replay](https://transfertrace.soaringcypress1024.chatgpt.site) starts with exported briefs from the Python app and stores practice decisions in your browser. Use Render to submit your own synthetic intake and exercise the server-side workflow. Free Render instances may take time to wake and can lose demo records on restart or deployment. [Fixture policies](src/payment_review/data/policies.json) · [API docs](https://transfertrace-demo.onrender.com/docs)
+
+## What the tests show
+
+### The policy checks caught 17 more escalation cases
+
+We ran three versions over **60 labelled synthetic fixtures**, with 36 routine cases, 10 policy conflicts, seven dates outside policy coverage and seven ambiguous intakes. The same fixture labels and offline provider were used for all three versions. [Evaluation method](docs/evaluation.md) · [Raw results and failures](eval/offline-results.json)
+
+| Workflow | Escalations caught | Expected citation on routine cases | False escalations on routine cases | Local p95 to brief |
+|---|---:|---:|---:|---:|
+| Single-pass retrieval and drafting | 7/24 | 36/36 | 0/36 | 1.18 ms |
+| Flat workflow with explicit checks | **24/24** | 36/36 | 0/36 | 1.13 ms |
+| LangGraph with the same checks and stored review state | **24/24** | 36/36 | 0/36 | 56.92 ms |
+
+**The checks explain the accuracy gain.** Flat code and LangGraph made identical decisions on these fixtures. The graph took longer locally and added a checkpointed pause, resume and recovery path for human review. Graph timing includes SQLite intake and checkpoint writes. Flat timing excludes those writes. These are sequential local timings with zero paid model calls. Hosted latency and analyst handling time remain unmeasured.
+
+### Two checks kept the ML claims in proportion
+
+- **Queue routing.** On 160 seeded synthetic holdout cases, logistic regression reached **0.9074 macro-F1** at 100% coverage. Rules reached **0.8024** at 72.5% coverage. The classifier score alone does not determine the live workflow’s decision. TransferTrace gives clear rules priority, uses the classifier as a fallback, and holds conflicting intake for manual triage.
+- **Evidence retrieval.** On 36 whole-corpus fixture queries, Recall@3 was **0.667 lexical**, **0.750 dense**, and **0.750 hybrid**. Dense retrieval also led on MRR@3. The corpus contains seven fictional procedures. The experiment provides a baseline for comparing search methods as the corpus grows. [Raw metrics](eval/offline-results.json)
+
+### The deployed workflow works end to end
+
+On the public Render service, a synthetic delayed transfer produced the expected citation and the approval appeared in history. The conflict fixture rejected approval, and a separate browser session could not open the saved case. **13 tests passed** in GitHub Actions, alongside the Docker smoke test. The tests cover SQLite and PostgreSQL, restarting before approval, concurrent duplicate decisions, provider timeout and recovery after an interrupted worker. [Live app](https://transfertrace-demo.onrender.com) · [Verified CI run](https://github.com/Mukesh-Cse/TransferTrace/actions/runs/52365306428)
+
+## How we built it
+
+```mermaid
+flowchart LR
+    A["Analyst submits a payment exception"] --> B["FastAPI validates intake"]
+    B --> C["LangGraph case worker suggests a queue"]
+    C --> D["Policy worker filters by date and ranks evidence"]
+    D --> E{"Missing, conflicting, or uncertain?"}
+    E -->|Yes| F["Hold with reasons and available evidence"]
+    E -->|No| G["Validate the quoted passage and derive the action"]
+    F --> H["Checkpoint and pause for analyst review"]
+    G --> H
+    H -->|Request revision| C
+    H -->|Approve eligible brief or defer| I["Record decision against the case revision"]
+    J[("Versioned policy corpus")] --- D
+    K[("SQLite or PostgreSQL")] --- H
+```
+
+| Design decision | Why we made it |
+|---|---|
+| **Filter before ranking** | The policy worker restricts candidates to the suggested queue and the payment date before combining lexical and dense rankings. The conflict check evaluates all applicable actions, even when one sits outside the visible top results. |
+| **Ground actions in the selected policy record** | The brief must supply a valid passage ID and an exact quote. The action comes from the source record. Render uses deterministic extractive drafting. The optional Gemini adapter can draft a note from selected evidence and limited case facts. Quote verification establishes provenance. The reviewer still checks whether the generated note follows from the source. |
+| **Pause the workflow at a real review boundary** | LangGraph hands work to bounded case and policy workers, then stops at a human-review interrupt. The API serializes decisions for each case and checks the expected revision and operation ID. SQLite supports a small demo. PostgreSQL uses per-case locks, and pgvector supports exact vector search on the local Compose path. |
+
+FastAPI provides the reviewer interface and API. scikit-learn handles queue triage. Docker packages both storage paths, and GitHub Actions exercises the service with PostgreSQL and checks the container boots. [Detailed architecture](docs/architecture.md) · [Operations and deployment](docs/operations.md)
+
+## What this could change in a real payments team
+
+A reviewer could spend less time comparing procedure versions and hand off a case with its evidence and decision intact. We have demonstrated those workflow mechanics on synthetic data. We have yet to measure time saved, routing errors prevented, or analyst agreement on actual work.
+
+The next test is a **paired analyst study** on the same authorized cases using the existing workflow and TransferTrace. Measure median time to a defensible decision, wrong-queue assignments, missed conflicts, unsupported draft claims, and how often the next reviewer can reconstruct the decision. For a wider pilot, add individual identities, role-based access and retention rules. Move policy ingestion out of application startup and measure retrieval as the corpus grows. Report cold and warm latency and provider costs separately before making scale claims. [Evaluation protocol](docs/evaluation.md)
+
+## Run it yourself
+
+**Docker Compose with PostgreSQL and pgvector**
 
 ```bash
 docker compose up --build --wait
 ```
 
-Open [the reviewer workspace](http://127.0.0.1:8080). Select **Delayed transfer**, prepare the brief, inspect its policy passage and record a decision. Select **Conflicting procedures** to see two active instructions and the disabled approval action. **Open saved case** reopens the latest 40 cases. A paused review survives an application restart.
-
-**With uv** (Python 3.12 and SQLite, no Docker or credentials):
+**Python 3.12 with uv and local SQLite**
 
 ```bash
 uv sync --locked
 uv run uvicorn payment_review.app:app --host 127.0.0.1 --port 8080
 ```
 
-Offline mode uses deterministic feature-hash embeddings and an extractive template. Vertex mode uses a configured Gemini model and Vertex embeddings. The exact deployed provider and implementation limits are described in [the operations guide](docs/operations.md). [API docs](http://127.0.0.1:8080/docs) and `/health/ready` are available in either mode.
-
-## Measured results
-
-The committed [offline report](eval/offline-results.json) contains the inputs’ scope, counts, model comparison, latency percentiles and failed reviews.
-
-| Evidence | Recorded result |
-|---|---|
-| Routing on 160 independently seeded synthetic cases | Logistic regression macro-F1 **0.9074**. Rules **0.8024** with **72.5%** coverage. Results measure the synthetic generator’s signal design. |
-| Whole-corpus retrieval on 36 labelled fixture queries | Recall@3 **0.667 lexical**, **0.750 dense**, **0.750 hybrid**. Dense had the highest MRR@3 on this small corpus. |
-| Review workflow on 60 labelled fixtures | Single-pass RAG flagged **7/24** cases requiring escalation. Adding policy guards flagged **24/24** with flat code and **24/24** with LangGraph. All three cited the expected procedure on **36/36** routine fixtures. |
-| Durability | Integration tests exercise restarting before review, concurrent duplicate approval, conflicting policy, timeout, and recovery after an interrupted worker. PostgreSQL and SQLite were both tested. |
-
-LangGraph and the guarded flat baseline had the same fixture decisions. The graph adds durable checkpoints and a recoverable analyst handoff. The flat path has lower local latency. The run used zero paid provider calls. Generated prose support, live costs and hosted latency require a separate Vertex evaluation. See [evaluation notes](docs/evaluation.md).
-
-## Verify and reproduce
+Open [the workspace](http://127.0.0.1:8080) or [the API docs](http://127.0.0.1:8080/docs). Reproduce the benchmark and tests with the locked dependencies:
 
 ```bash
-uv sync --locked
-uv run ruff check .
-uv run ruff format --check .
 uv run pytest -q
 uv run python -m payment_review.evaluate --out /tmp/transfertrace-results.json
 ```
 
-Set `TEST_DATABASE_URL` to a disposable PostgreSQL database that permits the pgvector extension to include the Postgres test. GitHub CI supplies one. The local Docker Compose build and health check also run in CI.
+GitHub Actions supplies PostgreSQL for integration testing. Locally, set `TEST_DATABASE_URL` to a disposable database with pgvector to include that test. For a browser-local export, run `uv run python scripts/export_demo.py --out dist`. [Render Blueprint](render.yaml) · [Walkthrough](docs/portfolio.md)
 
-## Repository map
-
-| Path | Contents |
-|---|---|
-| `src/payment_review/` | FastAPI, reviewer UI, LangGraph orchestration, storage, retrieval, model providers and telemetry |
-| `src/payment_review/data/policies.json` | Synthetic, versioned playbook fixtures with effective dates |
-| `tests/` | Intake, classifier, retrieval, brief, checkpoint, failure and access tests |
-| `eval/` | Recorded offline benchmark |
-| `deploy/` and `.github/workflows/` | Immutable image staging, CI and an authenticated deployment smoke check |
-| `docs/` | Design decisions, evaluation scope, screenshots, walkthrough and operations |
-
-## Run the full app on Render
-
-[Deploy the Render Blueprint](https://render.com/deploy?repo=https://github.com/Mukesh-Cse/TransferTrace). It uses the free Docker web service and the offline provider. To create the service manually, select `main`, the Docker runtime and the Free instance plan, then set `PAYMENT_MODEL_MODE=offline` and `PAYMENT_PUBLIC_DEMO=true`. The readiness path is `/health/ready`.
-
-The public backend uses an HTTPS-only browser session to isolate reviews. Use synthetic cases only. Render’s free service can sleep on inactivity, and its ephemeral SQLite files can reset on restart or deployment. The [public replay](https://transfertrace.soaringcypress1024.chatgpt.site) remains available as a browser-local demo.
-
-Cloud deployment requires a configured GCP project and scoped identities. The included staging workflow targets private Cloud Run with Cloud SQL, Secret Manager and Cloud Storage. See [deployment and rollback](docs/operations.md).
+**Project by [Mukesh Gangalapuram](https://github.com/Mukesh-Cse).** The scenarios and policies were created for this demo.
